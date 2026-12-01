@@ -10,7 +10,9 @@ spec.json:
      "body": "Короткий текст под заголовком", "foot": "4015.рф"}
   ]
 }
-num, kicker, body, foot — необязательны. Заголовок: до 2 строк по ~12 символов.
+num, kicker, body, foot — необязательны.
+Слайд с картинкой (обложка книги и т. п.): добавьте "image": "путь/к/файлу.jpg" —
+картинка встанет по центру на фирменном фоне с логотипом, под ней title (до 2 строк) и body. Заголовок: до 2 строк по ~12 символов.
 Нужны Pillow и шрифт Inter (/usr/share/fonts/opentype/inter); иначе берётся DejaVu.
 """
 import json, os, sys
@@ -64,7 +66,23 @@ def block(d, y, text, f, fill, gap):
         d.text((100, y), l, font=f, fill=fill); y += int(f.size * gap)
     return y
 
+def image_slide(s, out_dir):
+    im, d = base(); logo(d)
+    if s.get("num"): d.text((W - 100, 110), s["num"], font=font("SemiBold", 34), fill=GREY, anchor="ra")
+    if s.get("kicker"): d.text((100, 200), s["kicker"], font=font("Bold", 40), fill=LIME)
+    pic = Image.open(s["image"]).convert("RGB")
+    bw, bh = W - 200, 700
+    k = min(bw / pic.width, bh / pic.height); pic = pic.resize((int(pic.width * k), int(pic.height * k)), Image.LANCZOS)
+    x = (W - pic.width) // 2; y = 270 + (bh - pic.height) // 2
+    d.rectangle([x + 14, y + 14, x + pic.width + 14, y + pic.height + 14], fill=(8, 25, 18))
+    im.paste(pic, (x, y))
+    yy = block(d, 1000, s.get("title", ""), font("Black", 56), WHITE, 1.1)
+    if s.get("body"): block(d, yy + 6, s["body"], font("Medium", 38), GREY, 1.3)
+    if s.get("foot"): d.text((W - 100, H - 130), s["foot"], font=font("Bold", 36), fill=LIME, anchor="ra")
+    path = os.path.join(out_dir, s["name"] + ".jpg"); im.save(path, quality=92); return path
+
 def slide(s, out_dir):
+    if s.get("image"): return image_slide(s, out_dir)
     im, d = base(); logo(d)
     if s.get("num"): d.text((W - 100, 110), s["num"], font=font("SemiBold", 34), fill=GREY, anchor="ra")
     if s.get("kicker"): d.text((100, 330), s["kicker"], font=font("Bold", 46), fill=LIME)
