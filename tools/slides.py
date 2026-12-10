@@ -11,6 +11,9 @@ spec.json:
   ]
 }
 num, kicker, body, foot — необязательны.
+Фон: "theme" — grass (зелёный), hard (синий), clay (терракота), chalk (светлый).
+По умолчанию тема выбирается по номеру поста (postNN % 4), так что посты подряд — разного цвета,
+а все слайды одной карусели — одного. Можно задать "theme" для всего spec или для слайда.
 Слайд с картинкой (обложка книги и т. п.): добавьте "image": "путь/к/файлу.jpg" —
 картинка встанет по центру на фирменном фоне с логотипом, под ней title (до 2 строк) и body. Заголовок: до 2 строк по ~12 символов.
 Нужны Pillow и шрифт Inter (/usr/share/fonts/opentype/inter); иначе берётся DejaVu.
@@ -28,7 +31,27 @@ def font(weight, size):
         p = "/usr/share/fonts/truetype/dejavu/%s.ttf" % DEJAVU[weight]
     return ImageFont.truetype(p, size)
 
-BG = (18, 53, 40); LINE = (40, 90, 70); LIME = (200, 230, 60); WHITE = (245, 245, 240); GREY = (170, 190, 180)
+# Темы фона — покрытия кортов. Чередуются по номеру поста (postNN), чтобы лента не была одноцветной.
+# Ключи: BG фон, LINE разметка корта, LIME акцент (точки логотипа, «15», рубрика), WHITE заголовок, GREY текст, SHADOW тень обложки.
+THEMES = {
+    "grass": dict(BG=(18, 53, 40), LINE=(40, 90, 70), LIME=(200, 230, 60), WHITE=(245, 245, 240), GREY=(170, 190, 180), SHADOW=(8, 25, 18)),
+    "hard":  dict(BG=(20, 44, 92), LINE=(48, 78, 140), LIME=(200, 230, 60), WHITE=(245, 245, 240), GREY=(175, 190, 215), SHADOW=(10, 22, 50)),
+    "clay":  dict(BG=(176, 74, 44), LINE=(200, 106, 76), LIME=(255, 226, 150), WHITE=(255, 248, 238), GREY=(250, 215, 195), SHADOW=(110, 40, 20)),
+    "chalk": dict(BG=(242, 238, 226), LINE=(222, 216, 198), LIME=(42, 128, 74), WHITE=(18, 53, 40), GREY=(80, 100, 90), SHADOW=(200, 194, 176)),
+}
+ORDER = ["grass", "hard", "clay", "chalk"]
+BG = LINE = LIME = WHITE = GREY = SHADOW = None
+
+def use_theme(s, spec_theme=None):
+    """Тема слайда: "theme" у слайда > "theme" у spec > авто по номеру поста (postNN) > grass."""
+    global BG, LINE, LIME, WHITE, GREY, SHADOW
+    name = s.get("theme") or spec_theme
+    if not name:
+        import re
+        m = re.match(r"post(\d+)", s.get("name", ""))
+        name = ORDER[int(m.group(1)) % len(ORDER)] if m else "grass"
+    t = THEMES[name]
+    BG, LINE, LIME, WHITE, GREY, SHADOW = t["BG"], t["LINE"], t["LIME"], t["WHITE"], t["GREY"], t["SHADOW"]
 W, H = 1080, 1350
 
 def base():
@@ -74,7 +97,7 @@ def image_slide(s, out_dir):
     bw, bh = W - 200, 700
     k = min(bw / pic.width, bh / pic.height); pic = pic.resize((int(pic.width * k), int(pic.height * k)), Image.LANCZOS)
     x = (W - pic.width) // 2; y = 270 + (bh - pic.height) // 2
-    d.rectangle([x + 14, y + 14, x + pic.width + 14, y + pic.height + 14], fill=(8, 25, 18))
+    d.rectangle([x + 14, y + 14, x + pic.width + 14, y + pic.height + 14], fill=SHADOW)
     im.paste(pic, (x, y))
     yy = block(d, 1000, s.get("title", ""), font("Black", 56), WHITE, 1.1)
     if s.get("body"): block(d, yy + 6, s["body"], font("Medium", 38), GREY, 1.3)
@@ -98,4 +121,5 @@ if __name__ == "__main__":
     spec = json.load(open(sys.argv[1], encoding="utf-8"))
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = os.path.join(root, spec["out_dir"]); os.makedirs(out, exist_ok=True)
-    for s in spec["slides"]: print(slide(s, out))
+    for s in spec["slides"]:
+        use_theme(s, spec.get("theme")); print(slide(s, out))
